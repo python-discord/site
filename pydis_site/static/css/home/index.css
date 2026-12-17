@@ -18,7 +18,7 @@ h1 {
     height: 32vw;
     min-height: 270px;
     max-height: 500px;
-    overflow-x: hidden;
+    overflow: hidden;
     width: 100%;
     padding: 0;
 }
@@ -123,10 +123,10 @@ h1 {
 
 @keyframes wave {
   0% {
-    margin-left: 0;
+    transform: translateX(0);
   }
   100% {
-    margin-left: -1600px;
+    transform: translateX(-1600px);
   }
 }
 
