@@ -7,7 +7,7 @@ from io import BytesIO
 from pathlib import Path
 from unittest import mock
 
-import httpx
+import httpx2
 import markdown
 from django.http import Http404
 from django.test import TestCase
@@ -140,13 +140,13 @@ class TagUtilsTests(TestCase):
         self.assertEqual(tags, result)
         self.assertEqual(tags, second_result)
 
-    @mock.patch("httpx.Client.get")
+    @mock.patch("httpx2.Client.get")
     def test_mocked_fetch(self, get_mock: mock.Mock):
         """Test that proper data is returned from fetch, but with a mocked API response."""
-        fake_request = httpx.Request("GET", "https://google.com")
+        fake_request = httpx2.Request("GET", "https://google.com")
 
         # Metadata requests
-        returns = [httpx.Response(
+        returns = [httpx2.Response(
             request=fake_request,
             status_code=200,
             json=[
@@ -154,7 +154,7 @@ class TagUtilsTests(TestCase):
                 {"type": "file", "name": "second_tag.md", "sha": "456"},
                 {"type": "dir", "name": "some_group", "sha": "789", "url": "/some_group"},
             ]
-        ), httpx.Response(
+        ), httpx2.Response(
             request=fake_request,
             status_code=200,
             json=[{"type": "file", "name": "grouped_tag.md", "sha": "789123"}]
@@ -188,7 +188,7 @@ class TagUtilsTests(TestCase):
                 tar.addfile(info, BytesIO(data))
         body = tar_buffer.getvalue()
 
-        returns.append(httpx.Response(
+        returns.append(httpx2.Response(
             status_code=200,
             content=body,
             request=fake_request,
@@ -314,7 +314,7 @@ class TagUtilsTests(TestCase):
         record_mock: mock.Mock,
     ):
         """Test that HTTP errors in background refresh are logged and do not deadlock the lock."""
-        fetch_mock.side_effect = httpx.ReadTimeout("The read operation timed out")
+        fetch_mock.side_effect = httpx2.ReadTimeout("The read operation timed out")
 
         with (
             mock.patch.object(utils, "connection"),
@@ -364,7 +364,7 @@ class TagUtilsTests(TestCase):
     @mock.patch.object(utils, "fetch_tags")
     def test_get_tags_reraises_on_error_with_empty_cache(self, fetch_mock: mock.Mock):
         """Test that an error is raised when there is no cached data to fall back on."""
-        fetch_mock.side_effect = httpx.ReadTimeout("The read operation timed out")
+        fetch_mock.side_effect = httpx2.ReadTimeout("The read operation timed out")
 
         with self.assertRaises(utils.TagUpdateError):
             utils.get_tags()
@@ -432,15 +432,15 @@ class TagUtilsTests(TestCase):
             with self.subTest(tag=tag):
                 self.assertEqual(url, tag.url)
 
-    @mock.patch("httpx.Client.get")
+    @mock.patch("httpx2.Client.get")
     def test_get_tag_commit(self, get_mock: mock.Mock):
         """Test the get commit function with a normal tag."""
         tag = models.Tag.objects.create(name="example")
 
         authors = json.loads(self.commit.authors)
 
-        get_mock.return_value = httpx.Response(
-            request=httpx.Request("GET", "https://google.com"),
+        get_mock.return_value = httpx2.Response(
+            request=httpx2.Request("GET", "https://google.com"),
             status_code=200,
             json=[{
                 "sha": self.commit.sha,
@@ -461,7 +461,7 @@ class TagUtilsTests(TestCase):
         self.assertEqual({"path": "/bot/resources/tags/example.md"}, call_params)
         self.assertEqual(self.commit, models.Tag.objects.get(name=tag.name).last_commit)
 
-    @mock.patch("httpx.Client.get")
+    @mock.patch("httpx2.Client.get")
     def test_get_group_tag_commit(self, get_mock: mock.Mock):
         """Test the get commit function with a group tag."""
         tag = models.Tag.objects.create(name="example", group="group-name")
@@ -471,8 +471,8 @@ class TagUtilsTests(TestCase):
         self.commit.authors = json.dumps(authors)
         self.commit.save()
 
-        get_mock.return_value = httpx.Response(
-            request=httpx.Request("GET", "https://google.com"),
+        get_mock.return_value = httpx2.Response(
+            request=httpx2.Request("GET", "https://google.com"),
             status_code=200,
             json=[{
                 "sha": self.commit.sha,

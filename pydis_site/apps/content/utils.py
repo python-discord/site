@@ -9,7 +9,7 @@ from io import BytesIO
 from pathlib import Path
 
 import frontmatter
-import httpx
+import httpx2
 import markdown
 import yaml
 from django.db import close_old_connections, connection, transaction
@@ -29,9 +29,9 @@ class TagUpdateError(Exception):
     """Raised when tags cannot be fetched from GitHub and no cached data is available."""
 
 
-def github_client(**kwargs) -> httpx.Client:
+def github_client(**kwargs) -> httpx2.Client:
     """Get a client to access the GitHub API with important settings pre-configured."""
-    client = httpx.Client(
+    client = httpx2.Client(
         base_url=settings.GITHUB_API,
         follow_redirects=True,
         timeout=settings.TIMEOUT_PERIOD,
@@ -228,7 +228,7 @@ def _refresh_tags_in_background() -> threading.Thread | None:
         try:
             tags = fetch_tags()
             record_tags(tags)
-        except httpx.HTTPError as error:
+        except httpx2.HTTPError as error:
             log.warning("Failed to refresh tags from GitHub: %r", error)
         except Exception:
             log.exception("Unexpected error while refreshing tags in background.")
@@ -259,7 +259,7 @@ def get_tags() -> list[Tag]:
     if last_update is None:
         try:
             tags = fetch_tags()
-        except httpx.HTTPError as error:
+        except httpx2.HTTPError as error:
             raise TagUpdateError(
                 "Failed to fetch tags from GitHub, also have no stale cache to fall back on."
             ) from error

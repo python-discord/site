@@ -4,7 +4,7 @@ import datetime
 import math
 import typing
 
-import httpx
+import httpx2
 import jwt
 from django.core.cache import cache
 
@@ -103,7 +103,7 @@ def _installation_cache_key(owner: str) -> str:
     return f"github_installation:{owner}"
 
 
-def authorize(owner: str, repo: str) -> httpx.Client:
+def authorize(owner: str, repo: str) -> httpx2.Client:
     """
     Get an access token for the requested repository.
 
@@ -118,13 +118,13 @@ def authorize(owner: str, repo: str) -> httpx.Client:
             raise NotFoundError(
                 "Could not find the requested repository. Make sure the application can access it."
             )
-        return httpx.Client(
+        return httpx2.Client(
             base_url=settings.GITHUB_API,
             headers={"Authorization": f"bearer {token}"},
             timeout=10,
         )
 
-    client = httpx.Client(
+    client = httpx2.Client(
         base_url=settings.GITHUB_API,
         headers={"Authorization": f"bearer {generate_token()}"},
         timeout=10,
@@ -194,7 +194,7 @@ def check_run_status(run: WorkflowRun) -> str:
 
 
 def _fetch_artifact(
-    client: httpx.Client,
+    client: httpx2.Client,
     owner: str,
     repo: str,
     sha: str,
@@ -244,7 +244,7 @@ def get_artifact(owner: str, repo: str, sha: str, action_name: str, artifact_nam
     client = authorize(owner, repo)
     try:
         return _fetch_artifact(client, owner, repo, sha, action_name, artifact_name)
-    except httpx.HTTPStatusError as e:
+    except httpx2.HTTPStatusError as e:
         if e.response.status_code != 401:
             raise
         # Cached installation token may have been revoked or expired early; evict and retry once.

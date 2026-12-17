@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 import django.test
-import httpx
+import httpx2
 import jwt
 import rest_framework.response
 import rest_framework.test
@@ -90,7 +90,7 @@ class CheckRunTests(unittest.TestCase):
             github_utils.check_run_status(github_utils.WorkflowRun(**kwargs))
 
 
-def get_response_authorize(_: httpx.Client, request: httpx.Request, **__) -> httpx.Response:
+def get_response_authorize(_: httpx2.Client, request: httpx2.Request, **__) -> httpx2.Response:
     """
     Helper method for the authorize tests.
 
@@ -102,36 +102,36 @@ def get_response_authorize(_: httpx.Client, request: httpx.Request, **__) -> htt
     if request.method == "GET":
         if path == "/app/installations":
             if auth == "bearer JWT initial token":
-                return httpx.Response(200, request=request, json=[{
+                return httpx2.Response(200, request=request, json=[{
                     "account": {"login": "VALID_OWNER"},
                     "access_tokens_url": "https://example.com/ACCESS_TOKEN_URL"
                 }])
-            return httpx.Response(
+            return httpx2.Response(
                 401, json={"error": "auth app/installations"}, request=request
             )
 
         elif path == "/installation/repositories":  # noqa: RET505
             if auth == "bearer app access token":
-                return httpx.Response(200, request=request, json={
+                return httpx2.Response(200, request=request, json={
                     "repositories": [{
                         "name": "VALID_REPO"
                     }]
                 })
-        return httpx.Response(  # pragma: no cover
+        return httpx2.Response(  # pragma: no cover
             401, json={"error": "auth installation/repositories"}, request=request
         )
 
     elif request.method == "POST":  # noqa: RET505
         if path == "/ACCESS_TOKEN_URL":
             if auth == "bearer JWT initial token":
-                return httpx.Response(200, request=request, json={"token": "app access token"})
-            return httpx.Response(401, json={"error": "auth access_token"}, request=request)  # pragma: no cover
+                return httpx2.Response(200, request=request, json={"token": "app access token"})
+            return httpx2.Response(401, json={"error": "auth access_token"}, request=request)  # pragma: no cover
 
     # Reaching this point means something has gone wrong
-    return httpx.Response(500, request=request)  # pragma: no cover
+    return httpx2.Response(500, request=request)  # pragma: no cover
 
 
-@mock.patch("httpx.Client.send", new=get_response_authorize)
+@mock.patch("httpx2.Client.send", new=get_response_authorize)
 @mock.patch.object(github_utils, "generate_token", new=mock.Mock(return_value="JWT initial token"))
 class AuthorizeTests(unittest.TestCase):
     """Test the authorize utility."""
@@ -145,10 +145,10 @@ class AuthorizeTests(unittest.TestCase):
     def test_invalid_apps_auth(self):
         """Test that an exception is raised if authorization was attempted with an invalid token."""
         with mock.patch.object(github_utils, "generate_token", return_value="Invalid token"):  # noqa: SIM117
-            with self.assertRaises(httpx.HTTPStatusError) as error:
+            with self.assertRaises(httpx2.HTTPStatusError) as error:
                 github_utils.authorize("VALID_OWNER", "VALID_REPO")
 
-        exception: httpx.HTTPStatusError = error.exception
+        exception: httpx2.HTTPStatusError = error.exception
         self.assertEqual(401, exception.response.status_code)
         self.assertEqual("auth app/installations", exception.response.json()["error"])
 
@@ -167,7 +167,7 @@ class AuthorizeTests(unittest.TestCase):
 
     def test_cached_authorization_skips_api_calls(self):
         """Test that subsequent authorize calls reuse the cached token and repo list."""
-        with mock.patch("httpx.Client.send", autospec=True, side_effect=get_response_authorize) as send_mock:
+        with mock.patch("httpx2.Client.send", autospec=True, side_effect=get_response_authorize) as send_mock:
             first_client = github_utils.authorize("VALID_OWNER", "VALID_REPO")
             first_client.close()
             self.assertEqual(3, send_mock.call_count)
@@ -186,7 +186,7 @@ class ArtifactFetcherTests(unittest.TestCase):
     """Test the get_artifact utility."""
 
     @staticmethod
-    def get_response_get_artifact(request: httpx.Request, **_) -> httpx.Response:
+    def get_response_get_artifact(request: httpx2.Request, **_) -> httpx2.Response:
         """
         Helper method for the get_artifact tests.
 
@@ -195,7 +195,7 @@ class ArtifactFetcherTests(unittest.TestCase):
         path = request.url.path
 
         if "force_error" in path:
-            return httpx.Response(404, request=request)
+            return httpx2.Response(404, request=request)
 
         if request.method == "GET":
             if path == "/repos/owner/repo/actions/runs":
@@ -211,34 +211,34 @@ class ArtifactFetcherTests(unittest.TestCase):
                     conclusion="success",
                     artifacts_url="artifacts_url"
                 )
-                return httpx.Response(
+                return httpx2.Response(
                     200, request=request, json={"workflow_runs": [dataclasses.asdict(run)]}
                 )
             elif path == "/artifact_url":  # noqa: RET505
-                return httpx.Response(
+                return httpx2.Response(
                     200, request=request, json={"artifacts": [{
                         "name": "artifact_name",
                         "archive_download_url": "artifact_download_url"
                     }]}
                 )
             elif path == "/artifact_download_url":
-                response = httpx.Response(302, request=request)
-                response.next_request = httpx.Request(
+                response = httpx2.Response(302, request=request)
+                response.next_request = httpx2.Request(
                     "GET",
-                    httpx.URL("https://final_download.url")
+                    httpx2.URL("https://final_download.url")
                 )
                 return response
 
         # Reaching this point means something has gone wrong
-        return httpx.Response(500, request=request)  # pragma: no cover
+        return httpx2.Response(500, request=request)  # pragma: no cover
 
     def setUp(self) -> None:
         cache.clear()
         self.call_args = ["owner", "repo", "action_sha", "action_name", "artifact_name"]
-        self.client = httpx.Client(base_url="https://example.com", timeout=5)
-        self.seen_requests: list[httpx.Request] = []
+        self.client = httpx2.Client(base_url="https://example.com", timeout=5)
+        self.seen_requests: list[httpx2.Request] = []
 
-        def record_and_respond(request: httpx.Request, **kwargs) -> httpx.Response:
+        def record_and_respond(request: httpx2.Request, **kwargs) -> httpx2.Response:
             self.seen_requests.append(request)
             return self.get_response_get_artifact(request, **kwargs)
 
@@ -259,7 +259,7 @@ class ArtifactFetcherTests(unittest.TestCase):
     def test_client_closed_on_errors(self):
         """Test that the client is terminated even if an error occurs at some point."""
         self.call_args[0] = "force_error"
-        with self.assertRaises(httpx.HTTPStatusError):
+        with self.assertRaises(httpx2.HTTPStatusError):
             github_utils.get_artifact(*self.call_args)
         self.assertTrue(self.client.is_closed)
 
@@ -294,11 +294,11 @@ class ArtifactFetcherTests(unittest.TestCase):
         cache_key = github_utils._installation_cache_key("owner")
         cache.set(cache_key, ("stale-token", {"repo"}))
 
-        stale_client = httpx.Client(base_url="https://example.com", timeout=5)
-        fresh_client = httpx.Client(base_url="https://example.com", timeout=5)
+        stale_client = httpx2.Client(base_url="https://example.com", timeout=5)
+        fresh_client = httpx2.Client(base_url="https://example.com", timeout=5)
 
         with (
-            mock.patch.object(stale_client, "send", side_effect=lambda req, **_: httpx.Response(401, request=req)),
+            mock.patch.object(stale_client, "send", side_effect=lambda req, **_: httpx2.Response(401, request=req)),
             mock.patch.object(fresh_client, "send", new=self.get_response_get_artifact),
             mock.patch.object(github_utils, "authorize", side_effect=[stale_client, fresh_client]) as auth_mock,
         ):
@@ -312,14 +312,14 @@ class ArtifactFetcherTests(unittest.TestCase):
 
     def test_raises_on_repeated_401(self):
         """Test that a persistent 401 raises after a single retry and closes both clients."""
-        first_client = httpx.Client(base_url="https://example.com", timeout=5)
-        second_client = httpx.Client(base_url="https://example.com", timeout=5)
+        first_client = httpx2.Client(base_url="https://example.com", timeout=5)
+        second_client = httpx2.Client(base_url="https://example.com", timeout=5)
 
         with (
-            mock.patch.object(first_client, "send", side_effect=lambda req, **_: httpx.Response(401, request=req)),
-            mock.patch.object(second_client, "send", side_effect=lambda req, **_: httpx.Response(401, request=req)),
+            mock.patch.object(first_client, "send", side_effect=lambda req, **_: httpx2.Response(401, request=req)),
+            mock.patch.object(second_client, "send", side_effect=lambda req, **_: httpx2.Response(401, request=req)),
             mock.patch.object(github_utils, "authorize", side_effect=[first_client, second_client]) as auth_mock,
-            self.assertRaises(httpx.HTTPStatusError) as error,
+            self.assertRaises(httpx2.HTTPStatusError) as error,
         ):
             github_utils.get_artifact(*self.call_args)
 

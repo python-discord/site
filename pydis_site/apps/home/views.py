@@ -2,7 +2,7 @@ import logging
 from json.decoder import JSONDecodeError
 from typing import TypedDict
 
-import httpx
+import httpx2
 from django.core.handlers.wsgi import WSGIRequest
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -69,7 +69,7 @@ class HomeView(View):
         repo_dict = {}
         try:
             # Fetch the data from the GitHub API
-            resp = httpx.get(
+            resp = httpx2.get(
                 self.github_api,
                 headers=self.headers,
                 timeout=settings.TIMEOUT_PERIOD
@@ -78,10 +78,10 @@ class HomeView(View):
             resp.raise_for_status()
 
             api_data: list[dict] = resp.json()
-        except httpx.TimeoutException:
+        except httpx2.TimeoutException:
             log.warning("Request to fetch GitHub repository metadata for timed out!")
             return repo_dict
-        except httpx.HTTPStatusError as ex:
+        except httpx2.HTTPStatusError as ex:
             log.warning(f"Received HTTP {ex.response.status_code} from GitHub repository metadata request!")
             return repo_dict
         except JSONDecodeError:
