@@ -53,9 +53,9 @@ if not STATIC_BUILD:
     sentry_sdk.init(
         dsn=env('SITE_DSN'),
         integrations=[DjangoIntegration(), LoggingIntegration(level=logging.DEBUG, event_level=logging.ERROR)],
-        send_default_pii=True,
         release=f"site@{GIT_SHA}",
-        profiles_sample_rate=1.0,
+        profile_session_sample_rate=1.0,
+        profile_lifecycle="trace",
         traces_sample_rate=1.0,
         enable_db_query_source=True,
         db_query_source_threshold_ms=100,  # Queries slower that 100ms will include the source in the event
@@ -126,6 +126,7 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'django.contrib.postgres',
     'django.contrib.sites',
     'django.contrib.staticfiles',
 
@@ -313,7 +314,9 @@ BULMA_SETTINGS = {
         "purple": "#aa55e4",     # Apparently unused, but changed for consistency
         "red": "#d63852",        # Colour picked after Discord discussion
 
-        "link": "$primary",
+        "link": "#7289DA",
+        "primary-invert-l": "100%",
+        "link-invert-l": "100%",
 
         "dimensions": "16 24 32 48 64 96 128 256 512",  # Possible image dimensions
         "navbar-height": "4.75rem",
@@ -322,6 +325,7 @@ BULMA_SETTINGS = {
     },
     "dark_variables": {
         "primary": "#5365A4",         # A darker PyDis blurple
+        "primary-invert-l": "100%",
         "warning": "#4B4636",
         "warning-invert": "#FFFFFF",
         "warning-light": "#3B3B36",
@@ -341,14 +345,20 @@ BULMA_SETTINGS = {
         # has-background-white class for example, a white background is used in
         # light mode whereas a dark background is applied in dark mode.
         "white": "#2C2F33",
-        "white-bis": "#23272A ",
+        "white-h": "214deg",
+        "white-s": "7%",
+        "white-l": "19%",
+        "white-bis": "#23272A",
         "white-ter": "#36393F",
-        "light": "$white",
+        "light": "#2C2F33",
 
         "black": "#F7F7F7",
+        "black-h": "0deg",
+        "black-s": "0%",
+        "black-l": "97%",
         "black-bis": "#F2F2F2",
         "black-ter": "#E6E6E6",
-        "dark": "$black",
+        "dark": "#F7F7F7",
 
         "grey": "#AFAFAF",
         "grey-darker": "#303032",
@@ -359,8 +369,8 @@ BULMA_SETTINGS = {
 
         "link": "#99B0FF",            # A brighter PyDis blurple
         "link-hover": "#FFFFFF",
-        "link-focus": "$link-hover",
-        "link-active": "$link-hover",
+        "link-focus": "#FFFFFF",
+        "link-active": "#FFFFFF",
 
         "code": "#FF7990",            # Adjusted to 4.5 contrast ratio per WCAG Level AA
         "code-background": "#464951", # A graduation lighter than the default for light theme
@@ -376,10 +386,7 @@ BULMA_SETTINGS = {
         "footer-padding": "1rem 1.5rem 1rem",
         "tooltip-max-width": "30rem",
     },
-    "extensions": [
-        "bulma-dropdown",
-        "bulma-navbar-burger",
-    ],
+    "extensions": [],
 }
 
 # Information about site repository

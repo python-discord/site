@@ -47,6 +47,10 @@ main.site-content {
     margin-top: -0.455em;
 }
 
+.navbar.is-primary .navbar-link:not(.is-arrowless)::after {
+    border-color: #ffffff;
+}
+
 .navbar-item.has-no-highlight:hover {
     background-color: transparent;
 }
@@ -190,6 +194,14 @@ button.is-size-navbar-menu, a.is-size-navbar-menu {
 [data-theme="dark"] .button.is-primary:hover, .button.is-primary.is-hovered,
 [data-theme="dark"] .button.is-link:hover, .button.is-link.is-hovered {
     background-color: #6276BC;
+}
+
+[data-theme="dark"] .has-background-white-bis {
+    background-color: #23272A !important;
+}
+
+[data-theme="dark"] .has-background-white-ter {
+    background-color: #36393F !important;
 }
 
 [data-theme="dark"] .light-image {
