@@ -17,7 +17,7 @@ def ends_with_slash_validator(string: str) -> None:
 
 
 class DocumentationLink(ModelReprMixin, models.Model):
-    """A documentation link used by the `!docs` command of the bot."""
+    """A documentation link used by the `/docs` command of the bot."""
 
     package = models.CharField(
         primary_key=True,

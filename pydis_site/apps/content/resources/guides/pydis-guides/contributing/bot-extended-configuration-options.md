@@ -98,8 +98,8 @@ We understand this is tedious which is why we **heavily recommend** using the [a
 ---
 
 ## Reloading parts of the bot
-If you make changes to an extension, you might not need to restart the entire bot for the changes to take effect. The command `!ext reload <extension_name>` re-imports the files associated with the extension.
-Invoke `!ext list` for a full list of the available extensions. In this bot in particular, cogs are defined inside extensions.
+If you make changes to an extension, you might not need to restart the entire bot for the changes to take effect. The command `/extensions reload <extension_name>` re-imports the files associated with the extension.
+Invoke `/extensions list` for a full list of the available extensions. In this bot in particular, cogs are defined inside extensions.
 
 Note that if you changed code that is not associated with a particular extension, such as utilities, converters, and constants, you will need to restart the bot.
 

@@ -9,14 +9,13 @@ icon: fab fa-discord
 ### <span class="fas fa-circle" style="color:#6e6e6e"></span> Announcements
 **Description:** A role pinged by Admins when an announcement is made in the `#announcements` channel.
 
-**How to get it:** Run the command `!subscribe` in the `#bot-commands` channel.
-To unsubscribe, run `!unsubscribe` in the `#bot-commands` channel.
+**How to get it:** Run the `/subscribe` command in the `#bot-commands` channel to add or remove the role.
 
 
 ### <span class="fas fa-circle" style="color:#6e6e6e"></span> Voice Verified
 **Description:** A role that lets people speak in voice channels.
 
-**How to get it:** Send `!voiceverify` in the `#voice-verification` channel.
+**How to get it:** Click the **Voice Verify** button in the `#voice-verification` channel.
 There are multiple requirements listed there for getting the role.
 
 ---

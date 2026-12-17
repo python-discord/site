@@ -128,7 +128,7 @@ This file will contain the extracted IDs from your server which are necessary fo
 You are now almost ready to run the Python bot. The simplest way to do so is with Docker.
 
 
-With all of the above setup, you can run the project with `docker compose up`. This will start the bot and all required services! Enter your server and type `!help` (or whatever prefix you chose instead of `!`) to see the bot in action!
+With all of the above setup, you can run the project with `docker compose up`. This will start the bot and all required services! Enter your server and run `/help` to see the bot in action!
 
 Some other useful docker commands are as follows:
 
@@ -187,7 +187,6 @@ The following is a list of all available environment variables used by the bot:
 |----------------------|---------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `BOT_TOKEN`          | Always                                            | Your Discord bot account's token (see [Set Up a Bot Account](#set-up-a-bot-account)).                                                                                                                                                               |
 | `GUILD_ID`           | Always                                            | Your Discord test server's id (see [Set Up a Test Server](#set-up-a-test-server)).                                                                                                                                                                  |
-| `BOT_PREFIX`         | When you wish to use a prefix different than "!"  | Your Discord bot command's prefix.                                                                                                                                                                                                                  |
 | `API_KEYS_SITE_API`  | When running bot without Docker                   | Used to authenticate with the site's API. When using Docker to run the bot, this is automatically set. By default, the site will always have the API key shown in the example below.                                                                |
 | `BOT_SENTRY_DSN`     | When connecting the bot to sentry                 | The DSN of the sentry monitor.                                                                                                                                                                                                                      |
 | `BOT_TRACE_LOGGERS ` | When you wish to see specific or all trace logs   | Comma separated list that specifies which loggers emit trace logs through the listed names. If the ! prefix is used, all of the loggers except the listed ones are set to the trace level. If * is used, the root logger is set to the trace level. |

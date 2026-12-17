@@ -349,41 +349,41 @@ class TagViewTests(django.test.TestCase):
     def test_hyperlinked_item(self):
         """Test hyperlinking of tags works as intended."""
         filler_before, filler_after = "empty filler text\n\n", "more\nfiller"
-        body = filler_before + "`!tags return`" + filler_after
+        body = filler_before + "`/tag return`" + filler_after
         Tag.objects.create(name="example", body=body, last_commit=self.commit)
 
         other_url = reverse("content:tag", kwargs={"location": "return"})
         response = self.client.get("/pages/tags/example/")
         self.assertEqual(
-            markdown.markdown(filler_before + f"[`!tags return`]({other_url})" + filler_after),
+            markdown.markdown(filler_before + f"[`/tag return`]({other_url})" + filler_after),
             response.context.get("page")
         )
 
     def test_hyperlinked_group(self):
         """Test hyperlinking with a group works as intended."""
         Tag.objects.create(
-            name="example", body="!tags group-name grouped-tag", last_commit=self.commit
+            name="example", body="/tag group-name grouped-tag", last_commit=self.commit
         )
         Tag.objects.create(name="grouped-tag", group="group-name")
 
         other_url = reverse("content:tag", kwargs={"location": "group-name/grouped-tag"})
         response = self.client.get("/pages/tags/example/")
         self.assertEqual(
-            markdown.markdown(f"[!tags group-name grouped-tag]({other_url})"),
+            markdown.markdown(f"[/tag group-name grouped-tag]({other_url})"),
             response.context.get("page")
         )
 
     def test_hyperlinked_extra_text(self):
         """Test hyperlinking when a tag is followed by extra, unrelated text."""
         Tag.objects.create(
-            name="example", body="!tags other unrelated text", last_commit=self.commit
+            name="example", body="/tag other unrelated text", last_commit=self.commit
         )
         Tag.objects.create(name="other")
 
         other_url = reverse("content:tag", kwargs={"location": "other"})
         response = self.client.get("/pages/tags/example/")
         self.assertEqual(
-            markdown.markdown(f"[!tags other]({other_url}) unrelated text"),
+            markdown.markdown(f"[/tag other]({other_url}) unrelated text"),
             response.context.get("page")
         )
 

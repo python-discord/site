@@ -15,7 +15,7 @@ from pydis_site.apps.content.models import Tag
 # If the command does not include a group, the tag name will be in the `first` group
 # If there's a second word after the command, or if there's a tag group, extra logic
 # is necessary to determine whether it's a tag with a group, or a tag with text after it
-COMMAND_REGEX = re.compile(r"`*!tags? (?P<first>[\w-]+)(?P<second> [\w-]+)?`*")
+COMMAND_REGEX = re.compile(r"`*/tags? (?P<first>[\w-]+)(?P<second> [\w-]+)?`*")
 
 
 class TagView(TemplateView):
