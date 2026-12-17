@@ -4,7 +4,7 @@
 
 # This script performs all the actions required to build and deploy our project on netlify
 # It depends on the following packages, which are set in netlify.toml:
-# httpx == 0.29.0
+# httpx2 == 2.18.1
 
 import json
 import os
@@ -13,11 +13,11 @@ import zipfile
 from pathlib import Path
 from urllib import parse
 
-import httpx
+import httpx2
 import contextlib
 
 
-def raise_response(response: httpx.Response) -> None:
+def raise_response(response: httpx2.Response) -> None:
     """Raise an exception from a response if necessary."""
     if response.status_code // 100 != 2:
         with contextlib.suppress(json.JSONDecodeError):
@@ -28,7 +28,7 @@ def raise_response(response: httpx.Response) -> None:
 
 
 if __name__ == "__main__":
-    client = httpx.Client(
+    client = httpx2.Client(
         follow_redirects=True,
         timeout=3 * 60,
     )

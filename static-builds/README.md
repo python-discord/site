@@ -32,7 +32,7 @@ can access the repo. The app must have the `actions` and `artifacts` scopes enab
 
 ### Netlify Settings
 Build Command:
-`python -m pip install httpx==0.29.0 && python static-builds/netlify_build.py`
+`python -m pip install httpx2==2.18.1 && python static-builds/netlify_build.py`
 
 Publish Directory:
 `build`
