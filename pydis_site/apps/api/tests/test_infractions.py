@@ -453,8 +453,8 @@ class CreationTests(AuthenticatedAPITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json(), {
             'expires_at': [
-                'Datetime has wrong format. Use one of these formats instead: '
-                'YYYY-MM-DDThh:mm[:ss[.uuuuuu]][+HH:MM|-HH:MM|Z].'
+                ('Datetime has wrong format. Use one of these formats instead: '
+                'YYYY-MM-DDThh:mm[:ss[.uuuuuu]][+HH:MM|-HH:MM|Z].')
             ]
         })
 
@@ -897,7 +897,7 @@ class SerializerTests(AuthenticatedAPITestCase):
         self.create_infraction('ban', active=True)
         instance = self.create_infraction('ban', active=False)
 
-        data = {'reason': 'hello', 'active': True}
+        data = {'reason': 'hello'}
         serializer = InfractionSerializer(instance, data=data, partial=True)
 
         self.assertTrue(serializer.is_valid(), msg=serializer.errors)

@@ -30,13 +30,16 @@ class GeneralUtilityTests(unittest.TestCase):
             """
             self.assertEqual("RS256", algorithm, "The GitHub App JWT must be signed using RS256.")
             return original_encode(
-                payload, "secret-encoding-key", *args, algorithm="HS256", **kwargs
+                payload, "secret-encoding-key-at-least-32-bytes", *args, algorithm="HS256", **kwargs
             )
 
         original_encode = jwt.encode
-        with mock.patch("jwt.encode", new=encode):
+        with (
+            mock.patch("jwt.encode", new=encode),
+            mock.patch.object(settings, "GITHUB_APP_ID", "12345"),
+        ):
             token = github_utils.generate_token()
-        decoded = jwt.decode(token, "secret-encoding-key", algorithms=["HS256"])
+        decoded = jwt.decode(token, "secret-encoding-key-at-least-32-bytes", algorithms=["HS256"])
 
         delta = datetime.timedelta(minutes=10)
         self.assertAlmostEqual(decoded["exp"] - decoded["iat"], delta.total_seconds())

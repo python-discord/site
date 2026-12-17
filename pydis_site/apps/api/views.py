@@ -155,13 +155,13 @@ class RulesView(APIView):
                 ["respect", "staff", "instructions"]
             ),
             (
-                "Use English to the best of your ability. "
-                "Be polite if someone speaks English imperfectly.",
+                ("Use English to the best of your ability. "
+                "Be polite if someone speaks English imperfectly."),
                 ["english", "eng", "language"]
             ),
             (
-                "Do not provide or request help on projects that may violate terms of service, "
-                "or that may be deemed inappropriate, malicious, or illegal.",
+                ("Do not provide or request help on projects that may violate terms of service, "
+                "or that may be deemed inappropriate, malicious, or illegal."),
                 ["infraction", "tos", "breach", "malicious", "inappropriate", "illegal"]
             ),
             (
@@ -169,13 +169,13 @@ class RulesView(APIView):
                 ["ad", "ads", "advert", "advertising"]
             ),
             (
-                "Keep discussions relevant to the channel topic. "
-                "Each channel's description tells you the topic.",
+                ("Keep discussions relevant to the channel topic. "
+                "Each channel's description tells you the topic."),
                 ["off-topic", "topic", "relevance"]
             ),
             (
-                "Do not help with ongoing exams. When helping with homework, "
-                "help people learn how to do the assignment without doing it for them.",
+                ("Do not help with ongoing exams. When helping with homework, "
+                "help people learn how to do the assignment without doing it for them."),
                 ["exam", "exams", "assignment", "assignments", "homework", "hw"]
             ),
             (

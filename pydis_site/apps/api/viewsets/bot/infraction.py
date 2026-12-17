@@ -218,8 +218,8 @@ class InfractionViewSet(
         ):
             raise ValidationError({
                 'permanent': [
-                    'cannot filter for permanent infractions at the'
-                    ' same time as expires_at or expires_before',
+                    ('cannot filter for permanent infractions at the'
+                    ' same time as expires_at or expires_before'),
                 ]
             })
 

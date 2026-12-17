@@ -17,7 +17,7 @@ class ResourcesConfig(AppConfig):
     @staticmethod
     def _sort_key_disregard_the(tuple_: tuple) -> str:
         """Sort a tuple by its key alphabetically, disregarding 'the' as a prefix."""
-        name, resource = tuple_
+        name, _resource = tuple_
         name = name.casefold()
         if name.startswith(("the ", "the_")):
             return name[4:]
