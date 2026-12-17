@@ -3,6 +3,7 @@ import functools
 import json
 import logging
 import tarfile
+import threading
 from http import HTTPStatus
 from io import BytesIO
 from pathlib import Path
@@ -11,7 +12,7 @@ import frontmatter
 import httpx
 import markdown
 import yaml
-from django.db import transaction
+from django.db import close_old_connections, connection, transaction
 from django.http import Http404
 from django.utils import timezone
 from markdown.extensions.toc import TocExtension
@@ -21,6 +22,7 @@ from .models import Commit, Tag
 
 TAG_CACHE_TTL = datetime.timedelta(hours=1)
 log = logging.getLogger(__name__)
+_tag_refresh_lock = threading.Lock()
 
 
 class TagUpdateError(Exception):
@@ -84,7 +86,7 @@ def fetch_tags() -> list[Tag]:
     """
     with github_client() as client:
         # Grab metadata
-        metadata = client.get("/repos/python-discord/bot/contents/bot/resources")
+        metadata = client.get("/repos/python-discord/bot/contents/bot/resources/tags")
         metadata.raise_for_status()
 
         hashes = {}
@@ -217,34 +219,55 @@ def record_tags(tags: list[Tag]) -> None:
     Commit.objects.filter(tag__isnull=True).delete()
 
 
+def _refresh_tags_in_background() -> threading.Thread | None:
+    """Fetch and record updated tags in a daemon thread unless a refresh is already running."""
+    if not _tag_refresh_lock.acquire(blocking=False):
+        return None
+
+    def _worker() -> None:
+        try:
+            tags = fetch_tags()
+            record_tags(tags)
+        except httpx.HTTPError as error:
+            log.warning("Failed to refresh tags from GitHub: %r", error)
+        except Exception:
+            log.exception("Unexpected error while refreshing tags in background.")
+        finally:
+            close_old_connections()
+            connection.close()
+            _tag_refresh_lock.release()
+
+    try:
+        thread = threading.Thread(target=_worker, name="tag-refresh", daemon=True)
+        thread.start()
+    except Exception:
+        _tag_refresh_lock.release()
+        raise
+    return thread
+
+
 def get_tags() -> list[Tag]:
     """Return a list of all tags visible to the application, from the cache or API."""
     if settings.STATIC_BUILD:  # pragma: no cover
-        last_update = None
-    else:
-        last_update = (
-            Tag.objects.values_list("last_updated", flat=True)
-            .order_by("last_updated").first()
-        )
+        return get_tags_static()
 
-    if last_update is None or timezone.now() >= (last_update + TAG_CACHE_TTL):
-        # Stale or empty cache
-        if settings.STATIC_BUILD:  # pragma: no cover
-            tags = get_tags_static()
-        else:
-            try:
-                tags = fetch_tags()
-            except httpx.HTTPError as error:
-                # return the stale cache if we have one, otherwise raise the error
-                if last_update is not None:
-                    log.warning("Failed to refresh tags from GitHub: %r", error)
-                    return list(Tag.objects.all())
-                raise TagUpdateError(
-                    "Failed to fetch tags from GitHub, also have no stale cache to fall back on."
-                ) from error
-            record_tags(tags)
+    last_update = (
+        Tag.objects.values_list("last_updated", flat=True)
+        .order_by("last_updated").first()
+    )
 
-        return tags
+    if last_update is None:
+        try:
+            tags = fetch_tags()
+        except httpx.HTTPError as error:
+            raise TagUpdateError(
+                "Failed to fetch tags from GitHub, also have no stale cache to fall back on."
+            ) from error
+        record_tags(tags)
+        return list(Tag.objects.all())
+
+    if timezone.now() >= (last_update + TAG_CACHE_TTL):
+        _refresh_tags_in_background()
 
     return list(Tag.objects.all())
 

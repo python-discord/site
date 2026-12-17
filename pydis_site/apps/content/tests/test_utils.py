@@ -2,6 +2,7 @@ import datetime
 import json
 import tarfile
 import textwrap
+import threading
 from io import BytesIO
 from pathlib import Path
 from unittest import mock
@@ -196,6 +197,11 @@ class TagUtilsTests(TestCase):
         get_mock.side_effect = returns
         result = utils.fetch_tags()
 
+        self.assertEqual(
+            "/repos/python-discord/bot/contents/bot/resources/tags",
+            get_mock.call_args_list[0].args[0],
+        )
+
         def sort(_tag: models.Tag) -> str:
             return _tag.name
 
@@ -241,17 +247,119 @@ class TagUtilsTests(TestCase):
         with self.assertRaises(models.Tag.DoesNotExist):
             utils.get_tag("fake")
 
-    @mock.patch.object(utils, "fetch_tags")
-    def test_get_tags_falls_back_to_stale_cache_on_error(self, fetch_mock: mock.Mock):
-        """Test that stale cached tags are served when refreshing from GitHub fails."""
+    @mock.patch.object(utils, "_refresh_tags_in_background")
+    def test_get_tags_stale_triggers_background_refresh(self, refresh_mock: mock.Mock):
+        """Test that stale cached tags are returned immediately while a background refresh starts."""
         stale = models.Tag.objects.create(name="stale-tag")
         models.Tag.objects.update(last_updated=_time)
-        fetch_mock.side_effect = httpx.ReadTimeout("The read operation timed out")
+
+        result = utils.get_tags()
+
+        self.assertEqual([stale], result)
+        refresh_mock.assert_called_once()
+
+    @mock.patch.object(utils, "_refresh_tags_in_background")
+    def test_get_tags_fresh_cache_skips_background_refresh(self, refresh_mock: mock.Mock):
+        """Test that fresh cached tags do not trigger a background refresh."""
+        fresh = models.Tag.objects.create(name="fresh-tag")
+
+        result = utils.get_tags()
+
+        self.assertEqual([fresh], result)
+        refresh_mock.assert_not_called()
+
+    @mock.patch.object(utils, "fetch_tags")
+    def test_get_tags_cold_start_reads_from_db(self, fetch_mock: mock.Mock):
+        """Test that cold-start fetch records tags and returns them from the database."""
+        fetched = [models.Tag(name="new-tag", sha="abc", body="body", last_commit=None)]
+        fetch_mock.return_value = fetched
 
         result = utils.get_tags()
 
         fetch_mock.assert_called_once()
-        self.assertEqual([stale], result)
+        self.assertEqual(1, len(result))
+        self.assertEqual("new-tag", result[0].name)
+        self.assertIsNotNone(result[0].last_updated)
+
+    @mock.patch.object(utils, "close_old_connections")
+    @mock.patch.object(utils, "record_tags")
+    @mock.patch.object(utils, "fetch_tags")
+    def test_background_refresh_fetches_records_and_closes_connections(
+        self,
+        fetch_mock: mock.Mock,
+        record_mock: mock.Mock,
+        close_old_mock: mock.Mock,
+    ):
+        """Test that background refresh updates tags, closes DB connections, and releases the lock."""
+        tags = [models.Tag(name="refreshed-tag", sha="abc", body="body")]
+        fetch_mock.return_value = tags
+
+        with mock.patch.object(utils, "connection") as conn_mock:
+            thread = utils._refresh_tags_in_background()
+            self.assertIsNotNone(thread)
+            thread.join(timeout=5)
+
+        self.assertFalse(thread.is_alive())
+        fetch_mock.assert_called_once()
+        record_mock.assert_called_once_with(tags)
+        close_old_mock.assert_called_once()
+        conn_mock.close.assert_called_once()
+        self.assertFalse(utils._tag_refresh_lock.locked())
+
+    @mock.patch.object(utils, "record_tags")
+    @mock.patch.object(utils, "fetch_tags")
+    def test_background_refresh_handles_http_error(
+        self,
+        fetch_mock: mock.Mock,
+        record_mock: mock.Mock,
+    ):
+        """Test that HTTP errors in background refresh are logged and do not deadlock the lock."""
+        fetch_mock.side_effect = httpx.ReadTimeout("The read operation timed out")
+
+        with (
+            mock.patch.object(utils, "connection"),
+            self.assertLogs(utils.log, level="WARNING"),
+        ):
+            thread = utils._refresh_tags_in_background()
+            self.assertIsNotNone(thread)
+            thread.join(timeout=5)
+
+        fetch_mock.assert_called_once()
+        record_mock.assert_not_called()
+        self.assertFalse(utils._tag_refresh_lock.locked())
+
+    @mock.patch.object(utils, "record_tags")
+    @mock.patch.object(utils, "fetch_tags")
+    def test_background_refresh_deduplicates_concurrent_calls(
+        self,
+        fetch_mock: mock.Mock,
+        record_mock: mock.Mock,
+    ):
+        """Test that concurrent refresh calls do not spawn multiple threads."""
+        started = threading.Event()
+        release = threading.Event()
+
+        def slow_fetch() -> list[models.Tag]:
+            started.set()
+            release.wait(timeout=5)
+            return []
+
+        fetch_mock.side_effect = slow_fetch
+
+        with mock.patch.object(utils, "connection"):
+            first_thread = utils._refresh_tags_in_background()
+            self.assertIsNotNone(first_thread)
+            self.assertTrue(started.wait(timeout=5))
+
+            second_thread = utils._refresh_tags_in_background()
+            self.assertIsNone(second_thread)
+
+            release.set()
+            first_thread.join(timeout=5)
+
+        fetch_mock.assert_called_once()
+        record_mock.assert_called_once_with([])
+        self.assertFalse(utils._tag_refresh_lock.locked())
 
     @mock.patch.object(utils, "fetch_tags")
     def test_get_tags_reraises_on_error_with_empty_cache(self, fetch_mock: mock.Mock):
