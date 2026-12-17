@@ -89,8 +89,6 @@ Definitely not! We encourage all members of the community to participate in givi
 
 Before jumping in, please read our guide on [helping others](../helping-others) which explains our expectations for the culture and quality of help that we aim for on the server.
 
-Tip: run the `!helpdm on` command in the `#bot-commands` channel to get notified via DM with jumplinks to help posts you're participating in.
-
 ### Can I save my help session for future reference?
 
 Yes! Because the help posts are only closed without being deleted, this means you can always refer to a previous help session if you found one particularly helpful.
