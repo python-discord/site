@@ -6,11 +6,15 @@ import typing
 
 import httpx
 import jwt
+from django.core.cache import cache
 
 from pydis_site import settings
 
 MAX_RUN_TIME = datetime.timedelta(minutes=10)
 """The maximum time allowed before an action is declared timed out."""
+
+INSTALLATION_CACHE_TIMEOUT = 45 * 60
+"""Cache duration (seconds) for GitHub App installation tokens (valid for 1 hour)."""
 
 
 class ArtifactProcessingError(Exception):
@@ -94,15 +98,32 @@ def generate_token() -> str:
     )
 
 
+def _installation_cache_key(owner: str) -> str:
+    """Return the cache key for a GitHub App installation."""
+    return f"github_installation:{owner}"
+
+
 def authorize(owner: str, repo: str) -> httpx.Client:
     """
     Get an access token for the requested repository.
 
-    The process is roughly:
-        - GET app/installations to get a list of all app installations
-        - POST <app_access_token> to get a token to access the given app
-        - GET installation/repositories and check if the requested one is part of those
+    Installation tokens and accessible repository names are cached per owner
+    to avoid repeating the GitHub App handshake on every request.
     """
+    cache_key = _installation_cache_key(owner)
+    cached = cache.get(cache_key)
+    if cached is not None:
+        token, accessible_repos = cached
+        if repo not in accessible_repos:
+            raise NotFoundError(
+                "Could not find the requested repository. Make sure the application can access it."
+            )
+        return httpx.Client(
+            base_url=settings.GITHUB_API,
+            headers={"Authorization": f"bearer {token}"},
+            timeout=10,
+        )
+
     client = httpx.Client(
         base_url=settings.GITHUB_API,
         headers={"Authorization": f"bearer {generate_token()}"},
@@ -122,16 +143,20 @@ def authorize(owner: str, repo: str) -> httpx.Client:
             # Get the repositories of the specified owner
             app_token = client.post(app["access_tokens_url"])
             app_token.raise_for_status()
-            client.headers["Authorization"] = f"bearer {app_token.json()['token']}"
+            token = app_token.json()["token"]
+            client.headers["Authorization"] = f"bearer {token}"
 
             repos = client.get("installation/repositories")
             repos.raise_for_status()
 
-            # Search for the request repository
-            for accessible_repo in repos.json()["repositories"]:
-                if accessible_repo["name"] == repo:
-                    # We've found the correct repository, and it's accessible with the current auth
-                    return client
+            accessible_repos = {
+                accessible_repo["name"] for accessible_repo in repos.json()["repositories"]
+            }
+            cache.set(cache_key, (token, accessible_repos), timeout=INSTALLATION_CACHE_TIMEOUT)
+
+            if repo in accessible_repos:
+                return client
+            break
 
         raise NotFoundError(
             "Could not find the requested repository. Make sure the application can access it."
@@ -168,43 +193,67 @@ def check_run_status(run: WorkflowRun) -> str:
     return run.artifacts_url
 
 
+def _fetch_artifact(
+    client: httpx.Client,
+    owner: str,
+    repo: str,
+    sha: str,
+    action_name: str,
+    artifact_name: str,
+) -> str:
+    """Fetch the artifact download URL using an authorized GitHub client."""
+    # Get the workflow runs for this repository filtered by commit SHA
+    runs = client.get(
+        f"/repos/{owner}/{repo}/actions/runs",
+        params={"head_sha": sha, "per_page": 100},
+    )
+    runs.raise_for_status()
+    runs = runs.json()
+
+    # Filter the runs for the one associated with the given SHA
+    for run in runs["workflow_runs"]:
+        run = WorkflowRun.from_raw(run)
+        if run.name == action_name and sha == run.head_sha:
+            break
+    else:
+        raise NotFoundError(
+            "Could not find a run matching the provided settings in the previous hundred runs."
+        )
+
+    # Check the workflow status
+    url = check_run_status(run)
+
+    # Filter the artifacts, and return the download URL
+    artifacts = client.get(url)
+    artifacts.raise_for_status()
+
+    for artifact in artifacts.json()["artifacts"]:
+        if artifact["name"] == artifact_name:
+            data = client.get(artifact["archive_download_url"])
+            if data.status_code == 302:
+                return str(data.next_request.url)
+
+            # The following line is left untested since it should in theory be impossible
+            data.raise_for_status()  # pragma: no cover
+
+    raise NotFoundError("Could not find an artifact matching the provided name.")
+
+
 def get_artifact(owner: str, repo: str, sha: str, action_name: str, artifact_name: str) -> str:
     """Get a download URL for a build artifact."""
     client = authorize(owner, repo)
-
     try:
-        # Get the workflow runs for this repository
-        runs = client.get(f"/repos/{owner}/{repo}/actions/runs", params={"per_page": 100})
-        runs.raise_for_status()
-        runs = runs.json()
+        return _fetch_artifact(client, owner, repo, sha, action_name, artifact_name)
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code != 401:
+            raise
+        # Cached installation token may have been revoked or expired early; evict and retry once.
+        cache.delete(_installation_cache_key(owner))
+    finally:
+        client.close()
 
-        # Filter the runs for the one associated with the given SHA
-        for run in runs["workflow_runs"]:
-            run = WorkflowRun.from_raw(run)
-            if run.name == action_name and sha == run.head_sha:
-                break
-        else:
-            raise NotFoundError(
-                "Could not find a run matching the provided settings in the previous hundred runs."
-            )
-
-        # Check the workflow status
-        url = check_run_status(run)
-
-        # Filter the artifacts, and return the download URL
-        artifacts = client.get(url)
-        artifacts.raise_for_status()
-
-        for artifact in artifacts.json()["artifacts"]:
-            if artifact["name"] == artifact_name:
-                data = client.get(artifact["archive_download_url"])
-                if data.status_code == 302:
-                    return str(data.next_request.url)
-
-                # The following line is left untested since it should in theory be impossible
-                data.raise_for_status()  # pragma: no cover
-
-        raise NotFoundError("Could not find an artifact matching the provided name.")
-
+    client = authorize(owner, repo)
+    try:
+        return _fetch_artifact(client, owner, repo, sha, action_name, artifact_name)
     finally:
         client.close()

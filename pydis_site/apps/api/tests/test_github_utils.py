@@ -9,6 +9,7 @@ import httpx
 import jwt
 import rest_framework.response
 import rest_framework.test
+from django.core.cache import cache
 from django.urls import reverse
 
 from pydis_site import settings
@@ -135,6 +136,12 @@ def get_response_authorize(_: httpx.Client, request: httpx.Request, **__) -> htt
 class AuthorizeTests(unittest.TestCase):
     """Test the authorize utility."""
 
+    def setUp(self) -> None:
+        cache.clear()
+
+    def tearDown(self) -> None:
+        cache.clear()
+
     def test_invalid_apps_auth(self):
         """Test that an exception is raised if authorization was attempted with an invalid token."""
         with mock.patch.object(github_utils, "generate_token", return_value="Invalid token"):  # noqa: SIM117
@@ -156,6 +163,23 @@ class AuthorizeTests(unittest.TestCase):
         """Test that an accessible repository can be accessed."""
         client = github_utils.authorize("VALID_OWNER", "VALID_REPO")
         self.assertEqual("bearer app access token", client.headers.get("Authorization"))
+        client.close()
+
+    def test_cached_authorization_skips_api_calls(self):
+        """Test that subsequent authorize calls reuse the cached token and repo list."""
+        with mock.patch("httpx.Client.send", autospec=True, side_effect=get_response_authorize) as send_mock:
+            first_client = github_utils.authorize("VALID_OWNER", "VALID_REPO")
+            first_client.close()
+            self.assertEqual(3, send_mock.call_count)
+
+            second_client = github_utils.authorize("VALID_OWNER", "VALID_REPO")
+            self.assertEqual("bearer app access token", second_client.headers.get("Authorization"))
+            second_client.close()
+            self.assertEqual(3, send_mock.call_count)
+
+            with self.assertRaises(github_utils.NotFoundError):
+                github_utils.authorize("VALID_OWNER", "INVALID_REPO")
+            self.assertEqual(3, send_mock.call_count)
 
 
 class ArtifactFetcherTests(unittest.TestCase):
@@ -209,11 +233,17 @@ class ArtifactFetcherTests(unittest.TestCase):
         return httpx.Response(500, request=request)  # pragma: no cover
 
     def setUp(self) -> None:
+        cache.clear()
         self.call_args = ["owner", "repo", "action_sha", "action_name", "artifact_name"]
         self.client = httpx.Client(base_url="https://example.com", timeout=5)
+        self.seen_requests: list[httpx.Request] = []
+
+        def record_and_respond(request: httpx.Request, **kwargs) -> httpx.Response:
+            self.seen_requests.append(request)
+            return self.get_response_get_artifact(request, **kwargs)
 
         self.patchers = [
-            mock.patch.object(self.client, "send", new=self.get_response_get_artifact),
+            mock.patch.object(self.client, "send", new=record_and_respond),
             mock.patch.object(github_utils, "authorize", return_value=self.client),
             mock.patch.object(github_utils, "check_run_status", return_value="artifact_url"),
         ]
@@ -224,6 +254,7 @@ class ArtifactFetcherTests(unittest.TestCase):
     def tearDown(self) -> None:
         for patcher in self.patchers:
             patcher.stop()
+        cache.clear()
 
     def test_client_closed_on_errors(self):
         """Test that the client is terminated even if an error occurs at some point."""
@@ -252,6 +283,50 @@ class ArtifactFetcherTests(unittest.TestCase):
         url = github_utils.get_artifact(*self.call_args)
         self.assertEqual("https://final_download.url", url)
         self.assertTrue(self.client.is_closed)
+
+        runs_request = self.seen_requests[0]
+        self.assertEqual("/repos/owner/repo/actions/runs", runs_request.url.path)
+        self.assertEqual("action_sha", runs_request.url.params.get("head_sha"))
+        self.assertEqual("100", runs_request.url.params.get("per_page"))
+
+    def test_retries_once_and_invalidates_cache_on_401(self):
+        """Test that a 401 evicts the cached installation token and retries once."""
+        cache_key = github_utils._installation_cache_key("owner")
+        cache.set(cache_key, ("stale-token", {"repo"}))
+
+        stale_client = httpx.Client(base_url="https://example.com", timeout=5)
+        fresh_client = httpx.Client(base_url="https://example.com", timeout=5)
+
+        with (
+            mock.patch.object(stale_client, "send", side_effect=lambda req, **_: httpx.Response(401, request=req)),
+            mock.patch.object(fresh_client, "send", new=self.get_response_get_artifact),
+            mock.patch.object(github_utils, "authorize", side_effect=[stale_client, fresh_client]) as auth_mock,
+        ):
+            url = github_utils.get_artifact(*self.call_args)
+
+        self.assertEqual("https://final_download.url", url)
+        self.assertIsNone(cache.get(cache_key))
+        self.assertEqual(2, auth_mock.call_count)
+        self.assertTrue(stale_client.is_closed)
+        self.assertTrue(fresh_client.is_closed)
+
+    def test_raises_on_repeated_401(self):
+        """Test that a persistent 401 raises after a single retry and closes both clients."""
+        first_client = httpx.Client(base_url="https://example.com", timeout=5)
+        second_client = httpx.Client(base_url="https://example.com", timeout=5)
+
+        with (
+            mock.patch.object(first_client, "send", side_effect=lambda req, **_: httpx.Response(401, request=req)),
+            mock.patch.object(second_client, "send", side_effect=lambda req, **_: httpx.Response(401, request=req)),
+            mock.patch.object(github_utils, "authorize", side_effect=[first_client, second_client]) as auth_mock,
+            self.assertRaises(httpx.HTTPStatusError) as error,
+        ):
+            github_utils.get_artifact(*self.call_args)
+
+        self.assertEqual(401, error.exception.response.status_code)
+        self.assertEqual(2, auth_mock.call_count)
+        self.assertTrue(first_client.is_closed)
+        self.assertTrue(second_client.is_closed)
 
 
 @mock.patch.object(github_utils, "get_artifact")
