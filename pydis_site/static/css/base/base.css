@@ -1,3 +1,57 @@
+:root {
+    --bulma-family-primary: BlinkMacSystemFont, -apple-system, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", "Helvetica", "Arial", sans-serif;
+    --bulma-family-secondary: BlinkMacSystemFont, -apple-system, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", "Helvetica", "Arial", sans-serif;
+    --bulma-radius-small: 2px;
+    --bulma-radius: 4px;
+    --bulma-radius-medium: 4px;
+    --bulma-radius-large: 6px;
+}
+
+.navbar-item,
+.navbar-link {
+    gap: 0;
+}
+
+.card {
+    --bulma-card-radius: 0.25rem;
+}
+
+.panel {
+    --bulma-panel-heading-padding: 0.75em 1em;
+}
+
+.panel-block {
+    padding: 0.5em 0.75em;
+}
+
+.menu-list li ul {
+    border-inline-start: 1px solid var(--bulma-border);
+    margin: 0.75em;
+    padding-inline-start: 0.75em;
+}
+
+[data-theme="light"] .panel:not(.is-primary):not(.is-link):not(.is-info):not(.is-success):not(.is-warning):not(.is-danger) .panel-heading {
+    background-color: #ededed;
+    color: #363636;
+}
+
+[data-theme="dark"] .panel:not(.is-primary):not(.is-link):not(.is-info):not(.is-success):not(.is-warning):not(.is-danger) .panel-heading {
+    background-color: #36393F;
+    color: #FEFEFE;
+}
+
+#resource-filtering-panel .card {
+    margin-bottom: 0;
+}
+
+.footer {
+    padding: 1rem 1.5rem 1rem;
+}
+
+.button {
+    --bulma-button-weight: var(--bulma-weight-normal);
+}
+
 html {
     overflow: auto;
     scroll-behavior: smooth;
@@ -25,6 +79,36 @@ main.site-content {
 
 [data-theme="dark"] .navbar.is-primary {
     background-color: #3B4774;
+    --bulma-navbar-h: 227deg;
+    --bulma-navbar-s: 33%;
+    --bulma-navbar-l: 34%;
+    --bulma-navbar-background-color: #3B4774;
+    --bulma-navbar-dropdown-background-color: #2C2F33;
+    --bulma-navbar-dropdown-border-color: #4E4F51;
+}
+
+[data-theme="dark"] .navbar-dropdown {
+    background-color: #2C2F33;
+    border-top: 2px solid #4E4F51;
+}
+
+[data-theme="dark"] .navbar-dropdown a.navbar-item {
+    background-color: #2C2F33;
+    color: #F4F4F4;
+}
+
+[data-theme="dark"] .navbar .navbar-dropdown a.navbar-item:hover {
+    background-color: #36393F !important;
+    color: #FFFFFF !important;
+}
+
+[data-theme="light"] .navbar-dropdown a.navbar-item {
+    color: #4a4a4a;
+}
+
+[data-theme="light"] .navbar-dropdown a.navbar-item:hover {
+    background-color: #f5f5f5;
+    color: #0a0a0a;
 }
 
 /* No good way other than this for now, because the item hover background setting
@@ -196,6 +280,50 @@ button.is-size-navbar-menu, a.is-size-navbar-menu {
     background-color: #6276BC;
 }
 
+[data-theme="dark"] {
+    --bulma-body-background-color: #252629;
+    --bulma-scheme-main: #2C2F33;
+    --bulma-scheme-main-bis: #23272A;
+    --bulma-scheme-main-ter: #36393F;
+    --bulma-background: #36393F;
+    --bulma-code: #FF7990;
+    --bulma-code-background: #464951;
+    --bulma-border: #4E4F51;
+    --bulma-border-weak: #313233;
+}
+
+[data-theme="dark"] .content blockquote {
+    background-color: #36393F;
+    border-inline-start: 5px solid #4E4F51;
+}
+
+[data-theme="dark"] .input {
+    background-color: #2C2F33;
+    border-color: #4E4F51;
+    color: #F4F4F4;
+}
+
+[data-theme="dark"] .tag.is-primary.is-light {
+    background-color: #2B3660;
+    color: #EFF1FB;
+}
+
+[data-theme="dark"] .has-background-warning-light {
+    background-color: #3B3B36 !important;
+}
+
+[data-theme="dark"] .has-background-success-light {
+    background-color: #214133 !important;
+}
+
+[data-theme="dark"] .has-background-danger-light {
+    background-color: #4C1822 !important;
+}
+
+[data-theme="dark"] .has-background-info-light {
+    background-color: #254056 !important;
+}
+
 [data-theme="dark"] .has-background-white-bis {
     background-color: #23272A !important;
 }
@@ -204,8 +332,49 @@ button.is-size-navbar-menu, a.is-size-navbar-menu {
     background-color: #36393F !important;
 }
 
+[data-theme="dark"] .has-background-grey-darker {
+    background-color: #303032 !important;
+}
+
+[data-theme="dark"] .has-text-grey {
+    color: #AFAFAF !important;
+}
+
 [data-theme="dark"] .light-image {
     display: none;
+}
+
+[data-theme="light"] .has-background-warning-light {
+    background-color: #fffaeb !important;
+}
+
+[data-theme="light"] .has-background-success-light {
+    background-color: #effaf5 !important;
+}
+
+[data-theme="light"] .has-text-success-dark {
+    color: #257953 !important;
+}
+
+[data-theme="light"] .has-background-danger-light {
+    background-color: #feecf0 !important;
+}
+
+[data-theme="light"] .has-text-danger-dark {
+    color: #cc0f35 !important;
+}
+
+[data-theme="light"] .has-background-info-light {
+    background-color: #eff5fb !important;
+}
+
+[data-theme="light"] .has-text-info-dark {
+    color: #296fa8 !important;
+}
+
+[data-theme="light"] .tag.is-primary.is-light {
+    background-color: #eff1fb;
+    color: #3850b7;
 }
 
 [data-theme="light"] .dark-image {
