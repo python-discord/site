@@ -1,0 +1,6 @@
+[build]
+command = "python -m pip install httpx==0.29.0 && python static-builds/netlify_build.py"
+publish = "build"
+
+[build.environment]
+PYTHON_VERSION = "3.13"

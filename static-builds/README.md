@@ -18,7 +18,6 @@ To get started with building, you can use the following command:
 
 ```shell
 uv sync
-python -m pip install httpx==0.19.0
 uv run task static
 ```
 
@@ -33,7 +32,7 @@ can access the repo. The app must have the `actions` and `artifacts` scopes enab
 
 ### Netlify Settings
 Build Command:
-`python -m pip install httpx==0.23.0 && python static-builds/netlify_build.py`
+`python -m pip install httpx==0.29.0 && python static-builds/netlify_build.py`
 
 Publish Directory:
 `build`
@@ -42,13 +41,13 @@ Publish Directory:
 
 | Name           | Value                          | Description                                                                               |
 |----------------|--------------------------------|-------------------------------------------------------------------------------------------|
-| PYTHON_VERSION | 3.8                            | The Python version. Supported options are defined by netlify [here][netlify build image]. |
+| PYTHON_VERSION | 3.13                           | The Python version. Supported options are defined by netlify [here][netlify build image]. |
 | API_URL        | https://pythondiscord.com/     | The link to the API, which will be used to fetch the build artifacts.                     |
 | ACTION_NAME    | Build & Publish Static Preview | The name of the workflow which will be used to find the artifact.                         |
 | ARTIFACT_NAME  | static-build                   | The name of the artifact to download.                                                     |
 
 
-[netlify build image]: https://github.com/netlify/build-image/tree/focal
+[netlify build image]: https://github.com/netlify/build-image/tree/noble
 
 
 
@@ -57,4 +56,4 @@ fa-icons pack we are using, which will lead to many missing icons on your previe
 You can either update the pack to one which will work on your domain, or you'll have to live with the missing icons.
 
 
-> Warning: If you are modifying the [build script](./netlify_build.py), make sure it is compatible with Python 3.8.
+> Warning: If you are modifying the [build script](./netlify_build.py), make sure it is compatible with Python 3.13.
